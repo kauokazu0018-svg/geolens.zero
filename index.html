@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GeoLens Zero｜完全無料・ブラウザ完結型 場所特定＆身バレ診断</title>
+  <!-- ブラウザ内EXIF読み取り＆OCRライブラリ（無料CDN） -->
+  <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: rgba(148, 163, 184, 0.22);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 20px 16px 64px;
+    }
+    h1 { margin: 0 0 4px; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); font-size: 0.88rem; margin-bottom: 18px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+    }
+    .mode-btn {
+      text-align: left;
+      background: var(--panel-2);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .mode-title { font-weight: 700; font-size: 0.98rem; margin-bottom: 3px; }
+    .mode-desc { font-size: 0.82rem; color: var(--muted); }
+    .dropzone {
+      border: 2px dashed rgba(148, 163, 184, 0.35);
+      border-radius: 12px;
+      padding: 22px;
+      text-align: center;
+      cursor: pointer;
+      background: var(--panel-2);
+      margin-top: 12px;
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .workspace {
+      display: none;
+      margin-top: 16px;
+    }
+    .canvas-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+    .canvas-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+    canvas {
+      max-width: 100%;
+      border-radius: 6px;
+      cursor: crosshair;
+      touch-action: none;
+      background: #020617;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      justify-content: center;
+    }
+    .btn {
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #22c55e);
+      border: none;
+      color: #fff;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--accent);
+      margin-right: 6px;
+    }
+    .badge.ok { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+    .badge.warn { background: rgba(245, 158, 11, 0.2); color: var(--warn); }
+    .badge.danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .small-label { font-size: 0.78rem; color: var(--muted); }
+    .status { margin-top: 10px; font-size: 0.88rem; color: var(--accent); min-height: 1.4em; }
+    textarea, input[type="text"] {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    .link-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .checklist label {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .checklist input[type="checkbox"] { margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>GeoLens Zero</h1>
+    <p class="subtitle">APIキー不要・回数無制限・外部送信ゼロ。EXIF位置抽出＋箇所切り抜き＋ブラウザ内OCRで場所特定＆身バレ診断を行います。</p>
+
+    <!-- 1. モード選択＆画像読み込み -->
+    <div class="card">
+      <div class="mode-grid">
+        <button type="button" class="mode-btn active" data-mode="spot">
+          <div class="mode-title">📍 モードA：場所・スポット特定</div>
+          <div class="mode-desc">EXIF座標・看板文字切り抜きOCRからストリートビュー＆SNS/Web検索へ直通</div>
+        </button>
+        <button type="button" class="mode-btn" data-mode="risk">
+          <div class="mode-title">🛡️ モードB：SNS投稿前 身バレ診断</div>
+          <div class="mode-desc">GPS残留チェック＋文字写り込み＋映り込みチェックリストで特定危険度を算出</div>
+        </button>
+      </div>
+
+      <div class="dropzone" id="dropzone">
+        <div><strong>画像をドラッグ＆ドロップ</strong>、タップして選択、または <strong>Ctrl+V / Cmd+V</strong> で貼り付け</div>
+        <div class="small-label" style="margin-top:4px;">※元の画像ファイルを選ぶとGPS座標（EXIF）も自動解析します</div>
+        <input type="file" id="fileInput" accept="image/*" hidden />
+      </div>
+      <div class="status" id="statusText"></div>
+    </div>
+
+    <!-- 2. 作業ワークスペース（全体画像＆切り抜き） -->
+    <div class="workspace" id="workspace">
+      <!-- EXIF解析結果 -->
+      <div class="card" id="exifCard"></div>
+
+      <!-- 切り抜き＆OCRエリア -->
+      <div class="card">
+        <h2 style="margin:0 0 6px;font-size:1.08rem;">1. 気になる箇所をドラッグして切り抜き＆文字読み取り（OCR）</h2>
+        <div class="small-label" style="margin-bottom:10px;">
+          左の画像上で「看板・電柱・窓の外・店名・メニュー」などをドラッグして囲むと、右側に拡大切り抜きされます。
+        </div>
+
+        <div class="canvas-grid">
+          <div class="canvas-box">
+            <div class="small-label" style="margin-bottom:6px;">元画像（ドラッグで範囲選択）</div>
+            <canvas id="mainCanvas"></canvas>
+            <div class="btn-row">
+              <button type="button" class="btn" id="resetCropBtn">選択範囲をリセット（全体対象）</button>
+            </div>
+          </div>
+
+          <div class="canvas-box">
+            <div class="small-label" style="margin-bottom:6px;">切り抜きプレビュー（拡大・OCR対象）</div>
+            <canvas id="cropCanvas"></canvas>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="runOcrBtn">🔍 この範囲の文字を読み取る (OCR)</button>
+              <a class="btn" id="downloadCropBtn" download="crop_clue.png">💾 切り抜き画像を保存</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 抽出テキスト＆検索リンク生成 -->
+      <div class="card">
+        <h2 style="margin:0 0 6px;font-size:1.08rem;">2. 抽出文字・手がかりキーワードから一発検索</h2>
+        <div class="small-label" style="margin-bottom:8px;">
+          OCRで読み取った文字や、見た目から気づいた特徴（例：「赤レンガ カフェ 渋谷」「〇〇駅 南口」）を入力すると検索ボタンが自動更新されます。
+        </div>
+        <textarea id="ocrTextArea" rows="3" placeholder="OCR結果がここに入ります（手動で追記・修正も可能です）"></textarea>
+        <div style="margin-top:8px;">
+          <input type="text" id="extraKeywordInput" placeholder="追加キーワード（例：エリア名、建物の特徴、料理名など）" />
+        </div>
+        <div class="link-chips" id="searchLinksContainer"></div>
+      </div>
+
+      <!-- 身バレ診断パネル（モードB選択時に強調表示） -->
+      <div class="card" id="riskCard" style="display:none;">
+        <h2 style="margin:0 0 6px;font-size:1.12rem;">
+          3. 身バレ・特定リスク診断：
+          <span class="badge danger" id="riskScoreBadge">判定中</span>
+        </h2>
+        <div class="small-label" style="margin-bottom:10px;">
+          該当する項目にチェックを入れると、リアルタイムで特定危険度スコアが再計算されます。
+        </div>
+        <div class="checklist" id="riskChecklist">
+          <label><input type="checkbox" data-weight="25" class="risk-check" /> 窓の外の景色（特徴的なビル・鉄塔・山の稜線・線路など）が写っている</label>
+          <label><input type="checkbox" data-weight="20" class="risk-check" /> 電柱の住所表示・道路標識・バス停・マンホールが写っている</label>
+          <label><input type="checkbox" data-weight="20" class="risk-check" /> ガラス・金属・鏡・瞳・食器などに周囲の風景や店舗ロゴが反射している</label>
+          <label><input type="checkbox" data-weight="15" class="risk-check" /> 店舗のメニュー表・レシート・伝票・固有の食器やテーブル模様が写っている</label>
+          <label><input type="checkbox" data-weight="15" class="risk-check" /> 自宅のベランダの柵・特徴的な壁紙・宅配便のラベルが写っている</label>
+          <label><input type="checkbox" data-weight="15" class="risk-check" /> 撮影から数分〜数時間以内にリアルタイム投稿しようとしている</label>
+        </div>
+        <div id="riskAdviceBox" style="margin-top:10px;font-size:0.88rem;color:#fca5a5;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentMode = 'spot';
+    let loadedImage = null;
+    let hasExifGps = false;
+    let detectedOcrText = '';
+
+    // 切り抜き座標（元画像ピクセル基準）
+    let cropRect = null; // { x, y, w, h }
+    let isDragging = false;
+    let dragStart = null;
+    let displayScale = 1;
+
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    const statusText = document.getElementById('statusText');
+    const workspace = document.getElementById('workspace');
+    const exifCard = document.getElementById('exifCard');
+    const mainCanvas = document.getElementById('mainCanvas');
+    const cropCanvas = document.getElementById('cropCanvas');
+    const resetCropBtn = document.getElementById('resetCropBtn');
+    const runOcrBtn = document.getElementById('runOcrBtn');
+    const downloadCropBtn = document.getElementById('downloadCropBtn');
+    const ocrTextArea = document.getElementById('ocrTextArea');
+    const extraKeywordInput = document.getElementById('extraKeywordInput');
+    const searchLinksContainer = document.getElementById('searchLinksContainer');
+    const riskCard = document.getElementById('riskCard');
+    const riskScoreBadge = document.getElementById('riskScoreBadge');
+    const riskAdviceBox = document.getElementById('riskAdviceBox');
+
+    // モード切替
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentMode = btn.dataset.mode;
+        riskCard.style.display = currentMode === 'risk' ? 'block' : 'none';
+        updateRiskScore();
+      });
+    });
+
+    // ファイル入力・D&D・ペースト
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) processImageFile(file);
+    });
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files && fileInput.files[0]) processImageFile(fileInput.files[0]);
+    });
+    window.addEventListener('paste', (e) => {
+      const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+      const imgItem = items.find((it) => it.type && it.type.startsWith('image/'));
+      if (imgItem) {
+        const file = imgItem.getAsFile();
+        if (file) processImageFile(file);
+      }
+    });
+
+    async function processImageFile(file) {
+      if (!file.type.startsWith('image/')) {
+        statusText.textContent = '画像ファイルを選択してください。';
+        return;
+      }
+
+      statusText.textContent = '画像を読み込み中...';
+      hasExifGps = false;
+      detectedOcrText = '';
+      ocrTextArea.value = '';
+      cropRect = null;
+
+      // 1. EXIF解析（元のFileオブジェクトから直接読み取る）
+      await extractExifInfo(file);
+
+      // 2. Canvas描画
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          loadedImage = img;
+          workspace.style.display = 'block';
+          riskCard.style.display = currentMode === 'risk' ? 'block' : 'none';
+          drawMainCanvas();
+          updateCropCanvas();
+          updateSearchLinks();
+          updateRiskScore();
+          statusText.textContent = `読み込み完了（${img.naturalWidth}×${img.naturalHeight}px）。気になる箇所をドラッグして切り抜けます。`;
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function extractExifInfo(file) {
+      try {
+        const exif = await window.exifr.parse(file, { gps: true });
+        if (exif && Number.isFinite(exif.latitude) && Number.isFinite(exif.longitude)) {
+          hasExifGps = true;
+          const lat = exif.latitude.toFixed(6);
+          const lng = exif.longitude.toFixed(6);
+          const dt = exif.DateTimeOriginal ? new Date(exif.DateTimeOriginal).toLocaleString('ja-JP') : '不明';
+          const device = [exif.Make, exif.Model].filter(Boolean).join(' ') || '不明';
+
+          exifCard.innerHTML = `
+            <div>
+              <span class="badge danger">GPS位置情報（EXIF）を検出！</span>
+              <strong>緯度: ${lat} / 経度: ${lng}</strong>
+            </div>
+            <div class="small-label" style="margin-top:4px;">撮影日時: ${escapeHtml(dt)} ／ 撮影端末: ${escapeHtml(device)}</div>
+            <div class="link-chips">
+              <a class="btn btn-primary" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${lat},${lng}">🗺️ Googleマップで座標を開く</a>
+              <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}">🚶 ストリートビューを開く</a>
+            </div>
+          `;
+          return;
+        }
+
+        const dt = exif && exif.DateTimeOriginal ? new Date(exif.DateTimeOriginal).toLocaleString('ja-JP') : null;
+        const device = exif ? [exif.Make, exif.Model].filter(Boolean).join(' ') : null;
+        exifCard.innerHTML = `
+          <div>
+            <span class="badge ok">GPS位置情報なし</span>
+            <span class="small-label">SNS保存画像または位置情報オフで撮影された画像です。</span>
+          </div>
+          ${(dt || device) ? `<div class="small-label" style="margin-top:4px;">撮影日時: ${escapeHtml(dt || '不明')} ／ 端末: ${escapeHtml(device || '不明')}</div>` : ''}
+        `;
+      } catch (e) {
+        exifCard.innerHTML = `
+          <div>
+            <span class="badge ok">EXIF情報なし</span>
+            <span class="small-label">メタデータは含まれていません（スクリーンショットやSNS画像など）。</span>
+          </div>
+        `;
+      }
+    }
+
+    function drawMainCanvas() {
+      if (!loadedImage) return;
+      const maxDisplayW = 520;
+      displayScale = loadedImage.naturalWidth > maxDisplayW
+        ? maxDisplayW / loadedImage.naturalWidth
+        : 1;
+
+      mainCanvas.width = Math.round(loadedImage.naturalWidth * displayScale);
+      mainCanvas.height = Math.round(loadedImage.naturalHeight * displayScale);
+
+      const ctx = mainCanvas.getContext('2d');
+      ctx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
+      ctx.drawImage(loadedImage, 0, 0, mainCanvas.width, mainCanvas.height);
+
+      if (cropRect && cropRect.w > 4 && cropRect.h > 4) {
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+        ctx.fillRect(0, 0, mainCanvas.width, mainCanvas.height);
+
+        const sx = cropRect.x * displayScale;
+        const sy = cropRect.y * displayScale;
+        const sw = cropRect.w * displayScale;
+        const sh = cropRect.h * displayScale;
+
+        ctx.drawImage(
+          loadedImage,
+          cropRect.x, cropRect.y, cropRect.w, cropRect.h,
+          sx, sy, sw, sh
+        );
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(sx, sy, sw, sh);
+      }
+    }
+
+    function updateCropCanvas() {
+      if (!loadedImage) return;
+      const area = (cropRect && cropRect.w > 8 && cropRect.h > 8)
+        ? cropRect
+        : { x: 0, y: 0, w: loadedImage.naturalWidth, h: loadedImage.naturalHeight };
+
+      // OCR精度を上げるため、小さい切り抜きは最大900pxまで拡大描画
+      const targetMax = 900;
+      const scale = area.w < targetMax ? Math.min(2.5, targetMax / area.w) : (targetMax / area.w);
+      cropCanvas.width = Math.round(area.w * scale);
+      cropCanvas.height = Math.round(area.h * scale);
+
+      const ctx = cropCanvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.clearRect(0, 0, cropCanvas.width, cropCanvas.height);
+      ctx.drawImage(
+        loadedImage,
+        area.x, area.y, area.w, area.h,
+        0, 0, cropCanvas.width, cropCanvas.height
+      );
+
+      downloadCropBtn.href = cropCanvas.toDataURL('image/png');
+    }
+
+    // マウス＆タッチでの範囲選択
+    function getPointerPos(evt) {
+      const rect = mainCanvas.getBoundingClientRect();
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      const x = Math.max(0, Math.min(mainCanvas.width, clientX - rect.left));
+      const y = Math.max(0, Math.min(mainCanvas.height, clientY - rect.top));
+      return {
+        x: x / displayScale,
+        y: y / displayScale
+      };
+    }
+
+    mainCanvas.addEventListener('mousedown', (e) => {
+      if (!loadedImage) return;
+      isDragging = true;
+      dragStart = getPointerPos(e);
+    });
+    mainCanvas.addEventListener('mousemove', (e) => {
+      if (!isDragging || !dragStart) return;
+      const pos = getPointerPos(e);
+      cropRect = {
+        x: Math.min(dragStart.x, pos.x),
+        y: Math.min(dragStart.y, pos.y),
+        w: Math.abs(pos.x - dragStart.x),
+        h: Math.abs(pos.y - dragStart.y)
+      };
+      drawMainCanvas();
+    });
+    window.addEventListener('mouseup', () => {
+      if (!isDragging) return;
+      isDragging = false;
+      updateCropCanvas();
+    });
+
+    mainCanvas.addEventListener('touchstart', (e) => {
+      if (!loadedImage) return;
+      isDragging = true;
+      dragStart = getPointerPos(e);
+    }, { passive: true });
+    mainCanvas.addEventListener('touchmove', (e) => {
+      if (!isDragging || !dragStart) return;
+      const pos = getPointerPos(e);
+      cropRect = {
+        x: Math.min(dragStart.x, pos.x),
+        y: Math.min(dragStart.y, pos.y),
+        w: Math.abs(pos.x - dragStart.x),
+        h: Math.abs(pos.y - dragStart.y)
+      };
+      drawMainCanvas();
+    }, { passive: true });
+    mainCanvas.addEventListener('touchend', () => {
+      if (!isDragging) return;
+      isDragging = false;
+      updateCropCanvas();
+    });
+
+    resetCropBtn.addEventListener('click', () => {
+      cropRect = null;
+      drawMainCanvas();
+      updateCropCanvas();
+    });
+
+    // ブラウザ内OCR実行（日本語＋英語）
+    runOcrBtn.addEventListener('click', async () => {
+      if (!loadedImage) return;
+      runOcrBtn.disabled = true;
+      statusText.textContent = 'ブラウザ内で文字認識（OCR）を実行中...（初回は言語データ読込で10〜20秒かかります）';
+
+      try {
+        const result = await window.Tesseract.recognize(cropCanvas, 'jpn+eng', {
+          logger: (m) => {
+            if (m.status === 'recognizing text') {
+              const pct = Math.round((m.progress || 0) * 100);
+              statusText.textContent = `文字認識中... ${pct}%`;
+            }
+          }
+        });
+
+        const raw = (result && result.data && result.data.text ? result.data.text : '').trim();
+        const cleaned = raw
+          .split('\n')
+          .map((line) => line.trim())
+          .filter((line) => line.length >= 2)
+          .join(' ');
+
+        detectedOcrText = cleaned;
+        ocrTextArea.value = cleaned || '（文字がうまく検出できませんでした。看板や文字部分を狭く切り抜いて再試行してください）';
+        updateSearchLinks();
+        updateRiskScore();
+        statusText.textContent = cleaned
+          ? '文字抽出が完了しました！下の検索ボタンから場所を照合できます。'
+          : '文字が検出されませんでした。選択範囲を絞って再度お試しください。';
+      } catch (err) {
+        statusText.textContent = 'OCRエラー: ' + (err && err.message ? err.message : String(err));
+      } finally {
+        runOcrBtn.disabled = false;
+      }
+    });
+
+    ocrTextArea.addEventListener('input', () => {
+      detectedOcrText = ocrTextArea.value.trim();
+      updateSearchLinks();
+      updateRiskScore();
+    });
+    extraKeywordInput.addEventListener('input', updateSearchLinks);
+
+    function updateSearchLinks() {
+      const baseText = ocrTextArea.value.replace(/（文字がうまく検出できませんでした[^）]*）/g, '').trim();
+      const extra = extraKeywordInput.value.trim();
+      const combined = [baseText, extra].filter(Boolean).join(' ').slice(0, 100);
+
+      if (!combined) {
+        searchLinksContainer.innerHTML = `
+          <a class="btn" target="_blank" rel="noopener" href="https://lens.google.com/">📷 Googleレンズを開く（保存した切り抜き画像をアップロード）</a>
+          <span class="small-label" style="align-self:center;">文字を読み取るかキーワードを入力すると、専用検索ボタンがここに並びます。</span>
+        `;
+        return;
+      }
+
+      const enc = encodeURIComponent(combined);
+      searchLinksContainer.innerHTML = `
+        <a class="btn btn-primary" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${enc}">🗺️ Googleマップ検索</a>
+        <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=${enc}">🔍 Google Web検索</a>
+        <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=${enc}&tbm=isch">🖼️ Google画像検索</a>
+        <a class="btn" target="_blank" rel="noopener" href="https://x.com/search?q=${enc}&f=live">𝕏 SNSリアルタイム検索</a>
+        <a class="btn" target="_blank" rel="noopener" href="https://lens.google.com/">📷 Googleレンズ</a>
+      `;
+    }
+
+    document.querySelectorAll('.risk-check').forEach((cb) => {
+      cb.addEventListener('change', updateRiskScore);
+    });
+
+    function updateRiskScore() {
+      let score = 10;
+      const reasons = [];
+
+      if (hasExifGps) {
+        score += 60;
+        reasons.push('・元画像にGPS座標（EXIF）がそのまま残っています。投稿前に位置情報を削除してください。');
+      }
+      if (detectedOcrText && detectedOcrText.length >= 3 && !detectedOcrText.startsWith('（文字がうまく')) {
+        score += 25;
+        reasons.push(`・画像内から文字情報（「${detectedOcrText.slice(0, 30)}...」）が読み取れました。看板や住所表示にモザイクを推奨します。`);
+      }
+
+      document.querySelectorAll('.risk-check:checked').forEach((cb) => {
+        score += Number(cb.dataset.weight || 15);
+      });
+
+      score = Math.min(100, score);
+      let label = '低リスク';
+      if (score >= 75) label = '極めて危険（特定リスク極高）';
+      else if (score >= 50) label = '高リスク（要注意）';
+      else if (score >= 30) label = '中リスク（一部手がかりあり）';
+
+      riskScoreBadge.textContent = `${label}（${score} / 100）`;
+      riskAdviceBox.innerHTML = reasons.length > 0
+        ? reasons.map((r) => `<div>${escapeHtml(r)}</div>`).join('')
+        : '<div>・現在の自動検出では強い特定要素は見つかっていません。上のチェックリストで背景の映り込みを確認してください。</div>';
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>
