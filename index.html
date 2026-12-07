@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GeoLens Zero｜自動標識・文字認識＆場所特定・身バレ診断</title>
+  <title>GeoLens Zero｜自動文字認識＆場所特定・身バレ診断</title>
   <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
@@ -204,25 +204,25 @@
 </head>
 <body>
   <div class="container">
-    <h1>GeoLens Zero（自動標識・文字スキャン搭載）</h1>
-    <p class="subtitle">APIキー不要・完全無料。画像を入れるだけでEXIF位置情報・道路標識候補・看板文字を自動検出し、地図・ストリートビュー・SNS検索へつなぎます。</p>
+    <h1>GeoLens Zero（自動文字認識＆場所特定）</h1>
+    <p class="subtitle">APIキー不要・完全無料。画像内の「文字」のみを自動認識し、地図・ストリートビュー・SNS検索へつなぎます。</p>
 
     <!-- 1. モード選択＆画像読み込み -->
     <div class="card">
       <div class="mode-grid">
         <button type="button" class="mode-btn active" data-mode="spot">
-          <div class="mode-title">📍 モードA：場所・スポット自動特定</div>
-          <div class="mode-desc">標識・看板・文字・EXIFを自動スキャンし、ストリートビュー＆SNS検索リンクを生成</div>
+          <div class="mode-title">📍 モードA：場所・スポット特定</div>
+          <div class="mode-desc">画像内の文字・EXIF位置情報を自動抽出し、地図＆SNS検索リンクを生成</div>
         </button>
         <button type="button" class="mode-btn" data-mode="risk">
           <div class="mode-title">🛡️ モードB：SNS投稿前 身バレ診断</div>
-          <div class="mode-desc">GPS残留＋自動検出された標識・文字情報から特定リスクスコアを自動算出</div>
+          <div class="mode-desc">GPS残留＋自動検出された文字情報から特定リスクスコアを自動算出</div>
         </button>
       </div>
 
       <div class="dropzone" id="dropzone">
         <div><strong>画像をドラッグ＆ドロップ</strong>、タップして選択、または <strong>Ctrl+V / Cmd+V</strong> で貼り付け</div>
-        <div class="small-label" style="margin-top:4px;">読み込みと同時に、標識候補領域と文字の自動認識を開始します</div>
+        <div class="small-label" style="margin-top:4px;">読み込みと同時に、画像内の文字のみを自動でスキャンします</div>
         <input type="file" id="fileInput" accept="image/*" hidden />
       </div>
       <div class="status" id="statusText"></div>
@@ -233,48 +233,47 @@
       <!-- EXIF解析結果 -->
       <div class="card" id="exifCard"></div>
 
-      <!-- 自動検出された手がかりサマリー -->
+      <!-- 自動検出された文字手がかりサマリー -->
       <div class="card" id="autoCluesCard">
-        <h2 style="margin:0 0 6px;font-size:1.08rem;">1. 自動検出された標識・地名・文字の手がかり</h2>
-        <div class="small-label">検出された枠やチップをタップすると、該当箇所の拡大表示や検索クエリへの反映ができます。</div>
+        <h2 style="margin:0 0 6px;font-size:1.08rem;">1. 自動認識された文字の手がかり</h2>
+        <div class="small-label">検出された文字チップをタップすると、該当箇所を拡大表示して検索クエリに反映できます。</div>
         <div class="detected-list" id="detectedCluesList">
-          <span class="small-label">スキャン待機中...</span>
+          <span class="small-label">文字スキャン待機中...</span>
         </div>
       </div>
 
       <!-- 画像＆自動マーキング・手動切り抜きエリア -->
       <div class="card">
-        <h2 style="margin:0 0 6px;font-size:1.08rem;">2. 自動検出マップ＆ピンポイント再スキャン</h2>
+        <h2 style="margin:0 0 6px;font-size:1.08rem;">2. 文字検出マップ＆ピンポイント再スキャン</h2>
         <div class="small-label">
-          自動検出枠（緑：文字ブロック／オレンジ：青看板・標識候補）をクリックするか、手動でドラッグして囲むと右側で拡大スキャンできます。
+          緑色の枠（自動認識された文字）をクリックするか、小さい文字を手動でドラッグして囲むと右側で拡大再スキャンできます。
         </div>
 
         <div class="canvas-grid" style="margin-top:10px;">
           <div class="canvas-box">
-            <div class="small-label" style="margin-bottom:6px;">元画像（自動検出枠表示／ドラッグで手動範囲選択）</div>
+            <div class="small-label" style="margin-bottom:6px;">元画像（文字検出枠表示／ドラッグで手動範囲選択）</div>
             <canvas id="mainCanvas"></canvas>
             <div class="legend">
-              <span><i class="dot" style="background:#22c55e;"></i>自動検出された文字・看板</span>
-              <span><i class="dot" style="background:#f59e0b;"></i>青看板・道路標識の色候補</span>
+              <span><i class="dot" style="background:#22c55e;"></i>自動認識された文字</span>
               <span><i class="dot" style="background:#38bdf8;"></i>選択中の範囲</span>
             </div>
             <div class="btn-row">
               <button type="button" class="btn" id="resetCropBtn">選択範囲リセット</button>
-              <button type="button" class="btn" id="reRunAutoBtn">🔄 全体を再スキャン</button>
+              <button type="button" class="btn" id="reRunAutoBtn">🔄 全体の文字を再スキャン</button>
             </div>
           </div>
 
           <div class="canvas-box">
-            <div class="small-label" style="margin-bottom:6px;">拡大プレビュー（標識・文字の精密読み取り）</div>
+            <div class="small-label" style="margin-bottom:6px;">拡大プレビュー（文字の精密読み取り）</div>
             <canvas id="cropCanvas"></canvas>
             <div class="btn-row">
               <label class="small-label" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
-                <input type="checkbox" id="highContrastCheck" /> 白黒コントラスト強調（逆光・遠距離向け）
+                <input type="checkbox" id="highContrastCheck" /> 白黒コントラスト強調（逆光・遠距離の文字向け）
               </label>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-primary" id="runCropOcrBtn">🔍 この拡大範囲を再読み取り</button>
-              <a class="btn" id="downloadCropBtn" download="sign_clue.png">💾 拡大画像を保存</a>
+              <button type="button" class="btn btn-primary" id="runCropOcrBtn">🔍 この拡大範囲の文字を読み取る</button>
+              <a class="btn" id="downloadCropBtn" download="text_clue.png">💾 拡大画像を保存</a>
             </div>
           </div>
         </div>
@@ -284,11 +283,11 @@
       <div class="card">
         <h2 style="margin:0 0 6px;font-size:1.08rem;">3. 抽出テキスト＆マップ・ストリートビュー・SNS照合</h2>
         <div class="small-label" style="margin-bottom:8px;">
-          自動抽出された文字がここに入ります。不要な誤認識文字を消したり、地名・特徴を追記すると検索リンクが即座に更新されます。
+          自動認識された文字がここに入ります。誤認識を修正したり、補足キーワードを追記すると検索ボタンが即座に更新されます。
         </div>
         <textarea id="ocrTextArea" rows="3" placeholder="自動認識された文字が表示されます"></textarea>
         <div style="margin-top:8px;">
-          <input type="text" id="extraKeywordInput" placeholder="追加キーワード（例：国道4号、駅前、カフェ内装など）" />
+          <input type="text" id="extraKeywordInput" placeholder="追加キーワード（例：駅名、市区町村、建物の特徴など）" />
         </div>
         <div class="link-chips" id="searchLinksContainer"></div>
       </div>
@@ -300,7 +299,7 @@
           <span class="badge danger" id="riskScoreBadge">判定中</span>
         </h2>
         <div class="small-label" style="margin-bottom:10px;">
-          自動検出されたGPS・文字・標識リスクに加え、目視項目をチェックすると総合危険度を計算します。
+          自動検出されたGPS・文字リスクに加え、目視項目をチェックすると総合危険度を計算します。
         </div>
         <div class="checklist" id="riskChecklist">
           <label><input type="checkbox" data-weight="25" class="risk-check" /> 窓の外の景色（特徴的なビル・鉄塔・山の稜線・線路など）が写っている</label>
@@ -321,9 +320,8 @@
     let hasExifGps = false;
     let detectedOcrText = '';
 
-    // 自動検出された矩形リスト（元画像ピクセル座標）
+    // 自動検出された文字ボックス（元画像ピクセル座標）
     let autoTextBoxes = []; // { x, y, w, h, text }
-    let signCandidateBoxes = []; // { x, y, w, h, label }
 
     // 手動または選択された切り抜き座標
     let cropRect = null;
@@ -398,10 +396,9 @@
       hasExifGps = false;
       detectedOcrText = '';
       autoTextBoxes = [];
-      signCandidateBoxes = [];
       ocrTextArea.value = '';
       cropRect = null;
-      detectedCluesList.innerHTML = '<span class="small-label">自動スキャン中...</span>';
+      detectedCluesList.innerHTML = '<span class="small-label">文字スキャン中...</span>';
 
       await extractExifInfo(file);
 
@@ -417,8 +414,7 @@
           updateSearchLinks();
           updateRiskScore();
 
-          // 読み込み完了と同時に自動で標識・文字スキャンを実行
-          await runFullAutoScan();
+          await runFullTextScan();
         };
         img.src = reader.result;
       };
@@ -454,7 +450,7 @@
         exifCard.innerHTML = `
           <div>
             <span class="badge ok">GPS位置情報なし</span>
-            <span class="small-label">SNS保存画像または位置情報オフの画像です。標識・文字から自動特定を行います。</span>
+            <span class="small-label">SNS保存画像または位置情報オフの画像です。画像内の文字から特定を行います。</span>
           </div>
           ${(dt || device) ? `<div class="small-label" style="margin-top:4px;">撮影日時: ${escapeHtml(dt || '不明')} ／ 端末: ${escapeHtml(device || '不明')}</div>` : ''}
         `;
@@ -462,125 +458,20 @@
         exifCard.innerHTML = `
           <div>
             <span class="badge ok">EXIF情報なし</span>
-            <span class="small-label">スクリーンショットまたはSNS画像のため、画像内の標識・文字から自動解析します。</span>
+            <span class="small-label">スクリーンショットまたはSNS画像のため、画像内の文字のみをスキャンします。</span>
           </div>
         `;
       }
     }
 
-    // 1. 色解析による青看板・道路標識候補領域の自動検出
-    function detectSignColorRegions(img) {
-      const sampleW = 320;
-      const scale = img.naturalWidth > sampleW ? sampleW / img.naturalWidth : 1;
-      const w = Math.round(img.naturalWidth * scale);
-      const h = Math.round(img.naturalHeight * scale);
-
-      const off = document.createElement('canvas');
-      off.width = w;
-      off.height = h;
-      const ctx = off.getContext('2d');
-      ctx.drawImage(img, 0, 0, w, h);
-
-      const data = ctx.getImageData(0, 0, w, h).data;
-      const gridCols = 16;
-      const gridRows = 12;
-      const cellW = w / gridCols;
-      const cellH = h / gridRows;
-      const boxes = [];
-
-      for (let r = 0; r < gridRows; r++) {
-        for (let c = 0; c < gridCols; c++) {
-          let blueSignPixels = 0;
-          let redWarnPixels = 0;
-          let total = 0;
-
-          const startX = Math.floor(c * cellW);
-          const endX = Math.floor((c + 1) * cellW);
-          const startY = Math.floor(r * cellH);
-          const endY = Math.floor((r + 1) * cellH);
-
-          for (let y = startY; y < endY; y++) {
-            for (let x = startX; x < endX; x++) {
-              const idx = (y * w + x) * 4;
-              const R = data[idx];
-              const G = data[idx + 1];
-              const B = data[idx + 2];
-              total++;
-
-              // 日本の道路案内青看板（鮮やかな青〜紺色）判定
-              if (B > 110 && B > R * 1.45 && B > G * 1.15 && R < 110) {
-                blueSignPixels++;
-              }
-              // 規制・警戒標識の赤色判定
-              if (R > 150 && R > G * 1.6 && R > B * 1.6) {
-                redWarnPixels++;
-              }
-            }
-          }
-
-          if (total > 0) {
-            const blueRatio = blueSignPixels / total;
-            const redRatio = redWarnPixels / total;
-            // 空全体（上端の広範囲な薄い水色）と区別するため、極端に薄い空色を除外しつつ中〜高密度セルを抽出
-            if ((blueRatio > 0.22 && blueRatio < 0.92 && r >= 1) || (redRatio > 0.20 && redRatio < 0.90)) {
-              const padX = cellW * 0.4;
-              const padY = cellH * 0.4;
-              const rx = Math.max(0, (startX - padX) / scale);
-              const ry = Math.max(0, (startY - padY) / scale);
-              const rw = Math.min(img.naturalWidth - rx, (cellW + padX * 2) / scale);
-              const rh = Math.min(img.naturalHeight - ry, (cellH + padY * 2) / scale);
-
-              boxes.push({
-                x: rx,
-                y: ry,
-                w: rw,
-                h: rh,
-                label: blueRatio > redRatio ? '青看板・案内標識候補' : '規制・店舗看板候補'
-              });
-            }
-          }
-        }
-      }
-
-      // 近接ボックスを簡易統合して上位4件に絞る
-      return mergeNearbyBoxes(boxes).slice(0, 4);
-    }
-
-    function mergeNearbyBoxes(boxes) {
-      const merged = [];
-      for (const b of boxes) {
-        const existing = merged.find((m) =>
-          Math.abs(m.x - b.x) < m.w * 1.1 && Math.abs(m.y - b.y) < m.h * 1.1
-        );
-        if (existing) {
-          const minX = Math.min(existing.x, b.x);
-          const minY = Math.min(existing.y, b.y);
-          const maxX = Math.max(existing.x + existing.w, b.x + b.w);
-          const maxY = Math.max(existing.y + existing.h, b.y + b.h);
-          existing.x = minX;
-          existing.y = minY;
-          existing.w = maxX - minX;
-          existing.h = maxY - minY;
-        } else {
-          merged.push({ ...b });
-        }
-      }
-      return merged;
-    }
-
-    // 2. 全自動スキャン（標識色候補＋全体OCR＋バウンディングボックス抽出）
-    async function runFullAutoScan() {
+    // 文字のみの全自動スキャン（OCR＋バウンディングボックス抽出）
+    async function runFullTextScan() {
       if (!loadedImage) return;
       reRunAutoBtn.disabled = true;
       runCropOcrBtn.disabled = true;
-      statusText.textContent = '標識候補と画像内の全文字を自動スキャン中...（初回は言語データ読込で10〜20秒かかります）';
+      statusText.textContent = '画像内の文字を自動認識中...（初回は言語データ読込で10〜20秒かかります）';
 
       try {
-        // 色解析で標識候補を検出
-        signCandidateBoxes = detectSignColorRegions(loadedImage);
-        drawMainCanvas();
-
-        // OCR用の解析キャンバス（長辺最大1600pxで解像度を確保）
         const scanCanvas = document.createElement('canvas');
         const maxScan = 1600;
         const sScale = Math.max(loadedImage.naturalWidth, loadedImage.naturalHeight) > maxScan
@@ -595,7 +486,7 @@
           logger: (m) => {
             if (m.status === 'recognizing text') {
               const pct = Math.round((m.progress || 0) * 100);
-              statusText.textContent = `標識・文字を自動認識中... ${pct}%`;
+              statusText.textContent = `文字を自動認識中... ${pct}%`;
             }
           }
         });
@@ -606,25 +497,25 @@
 
         const extractedLines = [];
         for (const line of lines) {
-          const txt = (line.text || '').replace(/\s+/g, ' ').trim();
+          // 記号のみのゴミ認識を除外し、日本語または英数字を2文字以上含む行のみ採用
+          const rawTxt = (line.text || '').replace(/\s+/g, ' ').trim();
+          const validChars = rawTxt.replace(/[^一-龠ぁ-んァ-ヶーA-Za-z0-9]/g, '');
           const conf = Number(line.confidence || 0);
-          if (txt.length >= 2 && conf >= 35 && line.bbox) {
-            extractedLines.push(txt);
+
+          if (validChars.length >= 2 && conf >= 45 && line.bbox) {
+            extractedLines.push(rawTxt);
             autoTextBoxes.push({
               x: line.bbox.x0 / sScale,
               y: line.bbox.y0 / sScale,
               w: (line.bbox.x1 - line.bbox.x0) / sScale,
               h: (line.bbox.y1 - line.bbox.y0) / sScale,
-              text: txt
+              text: rawTxt
             });
           }
         }
 
-        // もし標識候補が見つかっていて、最初の候補を拡大プレビューに自動セット
         if (autoTextBoxes.length > 0) {
           cropRect = { ...autoTextBoxes[0] };
-        } else if (signCandidateBoxes.length > 0) {
-          cropRect = { ...signCandidateBoxes[0] };
         }
 
         drawMainCanvas();
@@ -634,59 +525,47 @@
         detectedOcrText = combinedText;
         ocrTextArea.value = combinedText;
 
-        renderAutoClues(extractedLines, signCandidateBoxes);
+        renderTextClues(extractedLines);
         updateSearchLinks();
         updateRiskScore();
 
-        statusText.textContent = `自動スキャン完了：文字ブロック ${autoTextBoxes.length}件、標識候補 ${signCandidateBoxes.length}件を検出しました。`;
+        statusText.textContent = `文字スキャン完了：${autoTextBoxes.length}件の文字ブロックを認識しました。`;
       } catch (err) {
-        statusText.textContent = '自動スキャンエラー: ' + (err && err.message ? err.message : String(err));
+        statusText.textContent = '文字認識エラー: ' + (err && err.message ? err.message : String(err));
       } finally {
         reRunAutoBtn.disabled = false;
         runCropOcrBtn.disabled = false;
       }
     }
 
-    // 3. 抽出テキストから地名・標識・電話番号などを自動分類してチップ表示
-    function renderAutoClues(lines, signBoxes) {
+    // 認識した文字から地名・郵便番号・電話番号などを分類してチップ表示
+    function renderTextClues(lines) {
       const chips = [];
-
-      // 標識色候補チップ
-      signBoxes.forEach((sb, i) => {
-        chips.push({
-          tag: '標識候補',
-          badgeClass: 'warn',
-          label: `${sb.label} #${i + 1}（タップで拡大）`,
-          box: sb,
-          query: ''
-        });
-      });
-
       const fullText = lines.join(' ');
 
       // 郵便番号
-      const zipMatches = fullText.match(/\d{3}-\d{4}/g) || [];
+      const zipMatches = Array.from(new Set(fullText.match(/\d{3}-\d{4}/g) || []));
       zipMatches.forEach((z) => {
         chips.push({ tag: '郵便番号', badgeClass: 'danger', label: z, query: z });
       });
 
       // 電話番号
-      const telMatches = fullText.match(/0\d{1,4}-\d{1,4}-\d{3,4}/g) || [];
+      const telMatches = Array.from(new Set(fullText.match(/0\d{1,4}-\d{1,4}-\d{3,4}/g) || []));
       telMatches.forEach((t) => {
         chips.push({ tag: '電話番号', badgeClass: 'danger', label: t, query: t });
       });
 
-      // 住所・地名・駅・道路標識パターン
+      // 住所・地名・駅・道路表記パターン
       const geoRegex = /([一-龠ぁ-んァ-ヶA-Za-z0-9]{1,10}(?:都|道|府|県|市|区|町|村|丁目|番地|駅|空港|IC|SA|PA|インター|出口|入口|方面|通り|橋|交差点)|(?:国道|県道|都道|府道|R)\s*\d+号?)/g;
       const geoMatches = Array.from(new Set(fullText.match(geoRegex) || []));
       geoMatches.forEach((g) => {
-        chips.push({ tag: '地名・標識', badgeClass: 'ok', label: g, query: g });
+        chips.push({ tag: '地名・駅・道路', badgeClass: 'ok', label: g, query: g });
       });
 
-      // 検出された各文字ボックス
-      autoTextBoxes.slice(0, 12).forEach((tb) => {
+      // 検出された各文字ブロック
+      autoTextBoxes.slice(0, 15).forEach((tb) => {
         chips.push({
-          tag: '検出文字',
+          tag: '認識文字',
           badgeClass: '',
           label: tb.text,
           box: tb,
@@ -695,7 +574,7 @@
       });
 
       if (chips.length === 0) {
-        detectedCluesList.innerHTML = '<span class="small-label">自動では文字・標識が検出されませんでした。画像内の看板や文字をドラッグで囲んで「白黒コントラスト強調」を試してください。</span>';
+        detectedCluesList.innerHTML = '<span class="small-label">文字が自動検出されませんでした。小さい文字や看板がある場合は、その部分をドラッグで囲んで「🔍 この拡大範囲の文字を読み取る」を試してください。</span>';
         return;
       }
 
@@ -734,14 +613,8 @@
       ctx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
       ctx.drawImage(loadedImage, 0, 0, mainCanvas.width, mainCanvas.height);
 
-      // オレンジ枠：青看板・標識色候補
+      // 緑枠：自動OCR認識文字ブロックのみ
       ctx.lineWidth = 2;
-      signCandidateBoxes.forEach((b) => {
-        ctx.strokeStyle = '#f59e0b';
-        ctx.strokeRect(b.x * displayScale, b.y * displayScale, b.w * displayScale, b.h * displayScale);
-      });
-
-      // 緑枠：自動OCR検出文字ブロック
       autoTextBoxes.forEach((b) => {
         ctx.strokeStyle = '#22c55e';
         ctx.strokeRect(b.x * displayScale, b.y * displayScale, b.w * displayScale, b.h * displayScale);
@@ -780,7 +653,6 @@
         0, 0, cropCanvas.width, cropCanvas.height
       );
 
-      // 白黒コントラスト強調オプション（遠距離の標識や逆光対策）
       if (highContrastCheck.checked) {
         const imgData = ctx.getImageData(0, 0, cropCanvas.width, cropCanvas.height);
         const d = imgData.data;
@@ -797,7 +669,7 @@
 
     highContrastCheck.addEventListener('change', updateCropCanvas);
 
-    // マウス＆タッチ操作（クリックで検出枠選択、ドラッグで自由範囲選択）
+    // マウス＆タッチ操作
     function getPointerPos(evt) {
       const rect = mainCanvas.getBoundingClientRect();
       const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
@@ -831,8 +703,7 @@
       if (!isDragging) return;
       isDragging = false;
       if (!dragMoved && dragStart) {
-        // 単クリック時は検出された枠内ならその枠を自動選択
-        const hit = [...autoTextBoxes, ...signCandidateBoxes].find((b) =>
+        const hit = autoTextBoxes.find((b) =>
           dragStart.x >= b.x && dragStart.x <= b.x + b.w &&
           dragStart.y >= b.y && dragStart.y <= b.y + b.h
         );
@@ -876,7 +747,7 @@
       updateCropCanvas();
     });
 
-    reRunAutoBtn.addEventListener('click', runFullAutoScan);
+    reRunAutoBtn.addEventListener('click', runFullTextScan);
 
     // 拡大プレビュー範囲の再読み取り
     runCropOcrBtn.addEventListener('click', async () => {
@@ -888,7 +759,7 @@
         const cleaned = ((result && result.data && result.data.text) || '')
           .split('\n')
           .map((l) => l.trim())
-          .filter((l) => l.length >= 2)
+          .filter((l) => l.replace(/[^一-龠ぁ-んァ-ヶーA-Za-z0-9]/g, '').length >= 2)
           .join(' ');
 
         if (cleaned) {
@@ -950,12 +821,8 @@
         reasons.push('・元画像にGPS座標（EXIF）がそのまま残っています。投稿前に位置情報を削除してください。');
       }
       if (detectedOcrText && detectedOcrText.length >= 2) {
-        score += 30;
+        score += 35;
         reasons.push(`・自動スキャンで文字情報（「${detectedOcrText.slice(0, 35)}...」）が検出されました。看板・標識・住所にモザイクが必要です。`);
-      }
-      if (signCandidateBoxes.length > 0) {
-        score += 15;
-        reasons.push(`・道路標識・案内看板とみられる領域が ${signCandidateBoxes.length}箇所検出されました。`);
       }
 
       document.querySelectorAll('.risk-check:checked').forEach((cb) => {
@@ -971,7 +838,7 @@
       riskScoreBadge.textContent = `${label}（${score} / 100）`;
       riskAdviceBox.innerHTML = reasons.length > 0
         ? reasons.map((r) => `<div>${escapeHtml(r)}</div>`).join('')
-        : '<div>・現在の自動スキャンでは強い特定要素は見つかっていません。背景の映り込みも確認してください。</div>';
+        : '<div>・現在の自動スキャンでは文字やGPSは検出されていません。背景の映り込みも確認してください。</div>';
     }
 
     function escapeHtml(str) {
